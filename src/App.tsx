@@ -24,11 +24,61 @@
 
 // ผู้ยืมของแอปนี้ ลบ // ข้างหน้าเมื่อเริ่ม CP2
 // const USER_ID = "ก้อง";
+import { useState } from "react";
+import { EquipmentList } from "./components/EquipmentList";
+import { AddForm } from "./components/AddForm";
+import type { Equipment } from "./types";
+import { loadItems, saveItems } from "./data/store";
+import { borrowItem, returnItem, removeItem, addItem } from "./domain/borrowRules";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
+
+const USER_ID = "ก้อง"; // ผู้ยืมของแอปนี้
 
 export default function App() {
+  const [items, setItems] = useState<Equipment[]>(loadItems);
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(true);
+
+  const free = items.filter((i) => i.status === "available").length;
+  useDocumentTitle(`ว่าง ${free} ชิ้น`);
+
+  // คำนวณค่าใหม่ให้เสร็จก่อน แล้วค่อย set
+  const run = (compute: () => Equipment[]): boolean => {
+    try {
+      const next = compute();
+      setItems(next);
+      saveItems(next);
+      setMessage("");
+      return true;
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "ผิดพลาด");
+      return false;
+    }
+  };
+
+  const handleBorrow = (id: number) => { run(() => borrowItem(items, id, USER_ID)); };
+  const handleReturn = (id: number) => { run(() => returnItem(items, id)); };
+  const handleRemove = (id: number) => { run(() => removeItem(items, id)); };
+  const handleAdd = (name: string): boolean => run(() => addItem(items, name));
+
   return (
     <main>
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
+      <p>มีอุปกรณ์ {items.length} รายการ · ว่าง {free}</p>
+
+      <button onClick={() => setOpen(!open)}>
+        {open ? "ซ่อนฟอร์ม" : "เปิดฟอร์ม"}
+      </button>
+      {open && <AddForm onAdd={handleAdd} />}
+
+      {message && <p role="alert">{message}</p>}
+
+      <EquipmentList
+        items={items}
+        onBorrow={handleBorrow}
+        onReturn={handleReturn}
+        onRemove={handleRemove}
+      />
     </main>
   );
 }
